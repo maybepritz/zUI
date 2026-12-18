@@ -1,83 +1,87 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="crates/app/assets/mark-white.svg">
-    <img src="crates/app/assets/mark.svg" width="72" height="72" alt="Логотип zUI — Pixel Z">
+    <img src="crates/app/assets/mark.svg" width="72" height="72" alt="Pixel Z">
   </picture>
 </p>
 
 <h1 align="center">zUI</h1>
 
 <p align="center">
-  <b>Графический интерфейс для Zapret и Zapret2 на Windows</b><br>
-  zUI подбирает стратегию из <a href="https://github.com/Flowseal/zapret-discord-youtube">сборки Flowseal</a>, проверяет доступность YouTube и Discord и показывает задержку на графике.
+  <strong>Zapret и Zapret2 для Windows</strong><br>
+  zUI подбирает стратегию для вашего провайдера и следит за доступностью YouTube и Discord.
 </p>
 
 <p align="center">
-  <a href="https://github.com/maybepritz/zUI/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/maybepritz/zUI?label=%D0%B2%D1%8B%D0%BF%D1%83%D1%81%D0%BA&color=2b2b2e"></a>
-  <img alt="Windows 10 и 11, x64" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-2b2b2e">
-  <a href="LICENSE"><img alt="Лицензия MIT" src="https://img.shields.io/badge/license-MIT-2b2b2e"></a>
+  <a href="https://github.com/maybepritz/zUI/releases/latest/download/zUI-x86_64-pc-windows-msvc.zip"><img src="https://img.shields.io/badge/Скачать-для_Windows_x64-23754b?style=for-the-badge" alt="Скачать zUI для Windows x64"></a>
+  <a href="https://github.com/maybepritz/zUI/releases/latest"><img src="https://img.shields.io/github/v/release/maybepritz/zUI?style=for-the-badge&amp;label=Версия&amp;color=44464c" alt="Последний выпуск"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/maybepritz/zUI/releases/latest/download/zUI-x86_64-pc-windows-msvc.zip"><b>Скачать для Windows x64</b></a> ·
-  <a href="CHANGELOG.md">Что нового</a> ·
-  <a href="https://github.com/maybepritz/zUI/issues/new">Сообщить о проблеме</a> ·
-  <a href="docs/localization.md">Добавить перевод</a>
+  <a href="#установка">Установка</a> ·
+  <a href="#скриншоты">Галерея</a> ·
+  <a href="#возможности">Возможности</a> ·
+  <a href="CHANGELOG.md">История версий</a> ·
+  <a href="https://github.com/maybepritz/zUI/issues/new">Сообщить о проблеме</a>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="760" alt="Главная zUI: состояние обхода, плитки YouTube и Discord с задержкой и график за последний час">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/home.png">
+    <img src="docs/screenshots/home-light.png" width="920" alt="Главная zUI с задержкой YouTube и Discord и графиком за последний час">
+  </picture>
 </p>
 
-## Зачем
+<p align="center">
+  <a href="docs/screenshots/home-light.png">Светлая тема</a> ·
+  <a href="docs/screenshots/home.png">Тёмная тема</a>
+</p>
 
-Zapret обходит блокировки, но требует знать, что такое стратегия, запускать `.bat`-файлы от администратора и разбираться, почему опять не грузит видео. zUI берёт это на себя:
+## Установка
 
-- **Подбирает сам.** Кнопка «Подобрать» перебирает стратегии, проверяет настоящий видеоузел YouTube у вашего провайдера и включает первую, с которой открывается всё.
-- **Показывает, что происходит.** Главная раз в минуту проверяет сервисы и рисует задержку: видно, работает ли обход и когда что-то сломалось.
-- **Не теряет обход.** Запускается вместе с Windows сразу с правами, по желанию поднимает winws после сбоя, а при закрытии или падении zUI не оставляет процессы без присмотра.
+1. [Скачайте ZIP для Windows 10 или 11, x64](https://github.com/maybepritz/zUI/releases/latest/download/zUI-x86_64-pc-windows-msvc.zip) и распакуйте в папку, где можно сохранять файлы.
+2. Запустите `zUI.exe`. Для включения обхода и изменения DNS нужны права администратора.
+3. В мастере первого запуска установите [сборку Flowseal](https://github.com/Flowseal/zapret-discord-youtube) и нажмите **«Подобрать»**. zUI проверит стратегии на вашем подключении и включит подходящую.
+
+Когда обход работает, zUI раз в минуту проверяет сервисы. На главной можно посмотреть задержку за час или сутки и запустить проверку вручную.
 
 ## Скриншоты
 
+Снимки сделаны в сборке из исходников с новым логотипом Pixel Z. Замеры и результаты тестирования приведены для примера. Нажмите на снимок, чтобы открыть его в полном размере.
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/strategies.png" alt="Стратегии: поиск, избранное и результаты проверки"></td>
-    <td width="50%"><img src="docs/screenshots/telegram.png" alt="Telegram: прокси подключается в два шага"></td>
+    <td width="50%"><strong>Стратегии</strong><br>Поиск, избранное и проверка соединения</td>
+    <td width="50%"><strong>Telegram</strong><br>Запуск прокси и подключение по ссылке</td>
   </tr>
   <tr>
-    <td><b>Стратегии</b> – поиск, избранное и результаты проверки у каждой</td>
-    <td><b>Telegram</b> – прокси Flowseal: включить и открыть ссылку</td>
+    <td><a href="docs/screenshots/strategies.png"><img src="docs/screenshots/strategies.png" alt="Список стратегий и результаты проверок"></a></td>
+    <td><a href="docs/screenshots/telegram.png"><img src="docs/screenshots/telegram.png" alt="Подключение Telegram к локальному прокси"></a></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/dns.png" alt="DNS: пресеты с шифрованием DoH и возврат прежних настроек"></td>
-    <td><img src="docs/screenshots/settings.png" alt="Настройки: основное в пяти строках"></td>
+    <td><strong>DNS</strong><br>Выбор сервера и возврат прежних настроек</td>
+    <td><strong>Настройки</strong><br>Тема, автозапуск и поведение окна</td>
   </tr>
   <tr>
-    <td><b>DNS</b> – пресеты с DoH и возврат прежних настроек</td>
-    <td><b>Настройки</b> – главное в пяти строках, остальное в «Дополнительно»</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/home-light.png" alt="Главная в светлой теме"></td>
-    <td><img src="docs/screenshots/whats-new.png" alt="Экран «Что нового» после обновления"></td>
-  </tr>
-  <tr>
-    <td><b>Светлая тема</b> – или как в Windows</td>
-    <td><b>Что нового</b> – показывается после обновления</td>
+    <td><a href="docs/screenshots/dns.png"><img src="docs/screenshots/dns.png" alt="Настройки DNS"></a></td>
+    <td><a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" alt="Основные настройки zUI"></a></td>
   </tr>
 </table>
 
-## Что нового в 0.4 Orion
+<details>
+<summary><b>Что нового в 0.4 Orion</b></summary>
 
-- **В 0.4.1 исправлен график задержки.** Успешные замеры попадают на графики «Час» и «Сутки», даже если контрольный сайт недоступен. Во время проверки по карточке проходит блик, а пиксели появляются только при смене числа.
+- **Zapret2.** zUI поддерживает Flowseal 2.0.0 и прежние сборки с `winws.exe`. Если обновление предлагалось после каждого запуска, обновите zUI до Orion и повторите обновление Zapret.
+- **Установка.** На экране видны скорость загрузки, проверка и замена файлов. После обновления можно проверить, удалось ли восстановить обход.
+- **График в 0.4.1.** Успешные замеры сохраняются, даже когда контрольный сайт недоступен. Блик показывает, что проверка идёт, а цифры меняются с анимацией при получении нового значения.
 
-- **Снова работает обновление Zapret.** zUI поддерживает Flowseal 2.0.0 с ядром Zapret2 и прежние сборки с `winws.exe`. Если обновление предлагалось после каждого запуска, сначала обновите zUI до Orion, затем повторите обновление Zapret.
+<p align="center">
+  <a href="docs/screenshots/whats-new.png"><img src="docs/screenshots/whats-new.png" width="760" alt="Экран изменений zUI 0.4.1 Orion"></a>
+</p>
 
-- **Обновления на виду** – отдельные экраны для zUI и Zapret, настоящий прогресс загрузки, этапы проверки и установки.
-- **Понятный результат** – подробности ошибки, повторная попытка и перезапуск после обновления zUI.
-- **Состояние обхода рядом** – видно, приостановлен ли он на время обновления Zapret и удалось ли включить его снова.
-- **Спокойная анимация** – потоки символов к логотипу, поддержка уменьшенного движения, светлой и тёмной темы.
+[Все изменения по версиям](CHANGELOG.md)
 
-Полный список – в [CHANGELOG](CHANGELOG.md).
+</details>
 
 ## Возможности
 
@@ -93,15 +97,9 @@ Zapret обходит блокировки, но требует знать, чт
 | **Обновления** | zUI и Zapret обновляются с GitHub с проверкой SHA-256 |
 | **Интерфейс** | Светлая, тёмная и системная темы, русский и английский, переводы без пересборки |
 
-Автоматические проверки и перепроверка выключены по умолчанию. Тест стратегий ненадолго останавливает обход, а потом возвращает всё как было.
+Автопереключение стратегий и ежедневная перепроверка по умолчанию выключены. Тест стратегий ненадолго останавливает обход, а потом возвращает всё как было.
 
-## Установка
-
-Нужна **Windows 10 или 11, x64**. Для обхода и изменения DNS zUI нужны права администратора – без них приложение работает, но предложит перезапуститься.
-
-1. Скачайте архив `zUI-x86_64-pc-windows-msvc.zip` со страницы [выпусков](https://github.com/maybepritz/zUI/releases/latest).
-2. Распакуйте его в постоянную папку, доступную для записи.
-3. Откройте zUI и пройдите мастер: он установит Zapret и сам подберёт стратегию.
+## Работа с приложением
 
 <details>
 <summary><b>Закрытие окна и трей</b></summary>
