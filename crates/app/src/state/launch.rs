@@ -5,9 +5,11 @@ use crate::{notifications::EventKind, platform};
 
 impl AppState {
     pub fn restart_app(&mut self) -> bool {
+        self.update.restart_error = None;
         match self.update.restart() {
             Ok(()) => true,
             Err(error) => {
+                self.update.restart_error = Some(error.to_string());
                 self.event(EventKind::Error, error.to_string());
                 false
             }

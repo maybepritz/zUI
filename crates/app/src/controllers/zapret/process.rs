@@ -58,7 +58,7 @@ impl ZapretController {
         match self.zapret.start(
             &self.runtime_dir.join("bin"),
             &self.runtime_dir.join("lists"),
-            &strategy.raw_args,
+            &strategy,
         ) {
             Ok(pid) => {
                 self.wanted_running = true;

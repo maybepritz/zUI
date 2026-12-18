@@ -75,6 +75,7 @@ impl AppState {
         self.poll_update_events();
 
         let checking_allowed = self.settings.onboarded
+            && !self.installation_visible()
             && !self.diagnostics.busy()
             && !self.zapret.installing()
             && !matches!(self.update.state, UpdateState::Installing);

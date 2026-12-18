@@ -24,6 +24,15 @@ impl RootView {
     }
 
     fn show_close_choice(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.state.installation_busy() {
+            window.push_notification(
+                gpui_kit::component::notification::Notification::info(i18n::tr(
+                    "install-close-busy",
+                )),
+                cx,
+            );
+            return;
+        }
         if self.close_prompt_open {
             return;
         }
@@ -114,6 +123,9 @@ impl RootView {
         remember: bool,
         cx: &mut Context<Self>,
     ) -> Result<(), Text> {
+        if !hide && self.state.installation_busy() {
+            return Err(i18n::text("install-close-busy"));
+        }
         if hide && self.tray.is_none() {
             return Err(i18n::text("window-close-tray-failed"));
         }

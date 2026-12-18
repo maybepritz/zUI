@@ -43,7 +43,10 @@ gpui_kit::assets::icon_assets!(
         Clock,
         ArrowRightLeft,
         Activity,
-        TriangleAlert
+        TriangleAlert,
+        Check,
+        ChevronDown,
+        ChevronRight
     ]
 );
 

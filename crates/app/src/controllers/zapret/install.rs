@@ -1,6 +1,7 @@
 //! Фоновые задачи установки и обновления.
 
 use super::{ZapretController, ZapretUpdate};
+use z_core::install_progress::InstallProgress;
 
 impl ZapretController {
     pub fn installed(&self) -> bool {
@@ -9,6 +10,10 @@ impl ZapretController {
 
     pub fn installing(&self) -> bool {
         self.job.busy()
+    }
+
+    pub fn will_resume(&self) -> bool {
+        self.restart_after
     }
 
     pub fn install(&mut self) {
@@ -24,7 +29,11 @@ impl ZapretController {
     }
 
     pub fn check_update(&mut self) {
-        if self.check_job.busy() || self.installing() || !self.installed() {
+        if self.check_job.busy()
+            || self.installing()
+            || self.progress.is_some()
+            || !self.installed()
+        {
             return;
         }
         let dir = self.runtime_dir.clone();
@@ -34,7 +43,8 @@ impl ZapretController {
     }
 
     pub fn update(&mut self) {
-        if !matches!(self.update_state, ZapretUpdate::Available(_))
+        let retry = self.install_upgrade && matches!(self.update_state, ZapretUpdate::Failed(_));
+        if (!matches!(self.update_state, ZapretUpdate::Available(_)) && !retry)
             || self.installing()
             || self.locked
         {
@@ -45,6 +55,9 @@ impl ZapretController {
         self.stop();
         if self.zapret.pid.is_some() {
             self.restart_after = false;
+            self.progress = Some(InstallProgress::default());
+            self.install_upgrade = true;
+            self.update_state = ZapretUpdate::Failed(self.status.to_string());
             return;
         }
         self.update_state = ZapretUpdate::Updating;
@@ -52,8 +65,20 @@ impl ZapretController {
     }
 
     pub fn dismiss_update(&mut self) {
-        if matches!(self.update_state, ZapretUpdate::Available(_)) {
+        if !self.installing() {
             self.update_state = ZapretUpdate::Idle;
+            self.progress = None;
+        }
+    }
+
+    pub fn retry_install(&mut self) {
+        if !matches!(self.update_state, ZapretUpdate::Failed(_)) {
+            return;
+        }
+        if self.install_upgrade {
+            self.update();
+        } else {
+            self.install();
         }
     }
 
@@ -63,12 +88,16 @@ impl ZapretController {
         }
         let log = self.log.clone();
         let dir = self.runtime_dir.clone();
+        let progress = InstallProgress::default();
+        self.progress = Some(progress.clone());
+        self.install_upgrade = upgrade;
+        self.update_state = ZapretUpdate::Updating;
         self.job.spawn(move || {
             let push = |m: &str| log.add(format!("[install] {m}"));
             let result = if upgrade {
-                z_core::zapret::install::update(&dir, &push)
+                z_core::zapret::install::update_with_progress(&dir, &push, &progress)
             } else {
-                z_core::zapret::install::install(&dir, &push)
+                z_core::zapret::install::install_with_progress(&dir, &push, &progress)
             };
             result.map_err(|e| format!("{e:#}"))
         });

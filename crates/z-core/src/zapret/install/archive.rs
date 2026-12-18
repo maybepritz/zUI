@@ -95,12 +95,7 @@ pub(super) fn extract_zip(zip_path: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Готовит файлы пользователя до изменения рабочей установки; откатывает
-/// неудачное последнее переименование. Прошлая установка сохраняется для восстановления.
-pub(super) fn move_into_place(staging: &Path, dir: &Path) -> Result<()> {
-    if !dir.exists() {
-        return fs::rename(staging, dir).context("Не удалось установить файлы");
-    }
+pub(super) fn copy_user_files(staging: &Path, dir: &Path) -> Result<()> {
     for relative in USER_FILES {
         let source = dir.join(relative);
         if source.is_file() {
@@ -111,6 +106,15 @@ pub(super) fn move_into_place(staging: &Path, dir: &Path) -> Result<()> {
             fs::copy(&source, &destination)
                 .with_context(|| format!("Не удалось сохранить {}", source.display()))?;
         }
+    }
+    Ok(())
+}
+
+/// Готовит файлы пользователя до изменения рабочей установки; откатывает
+/// неудачное последнее переименование. Прошлая установка сохраняется для восстановления.
+pub(super) fn move_into_place(staging: &Path, dir: &Path) -> Result<()> {
+    if !dir.exists() {
+        return fs::rename(staging, dir).context("Не удалось установить файлы");
     }
     let backup = dir.with_file_name(format!(
         "{BACKUP_PREFIX}{}-{}",

@@ -3,6 +3,7 @@ pub mod clock;
 pub mod dns;
 pub mod download;
 pub mod health;
+pub mod install_progress;
 pub mod log;
 mod net;
 pub mod paths;

@@ -30,7 +30,12 @@ impl Zapret {
     ///
     /// Нужны права администратора; прежний свой процесс останавливается. При ошибке
     /// процесс, который не удалось остановить, остаётся во владении этого экземпляра.
-    pub fn start(&mut self, bin_dir: &Path, lists_dir: &Path, raw_args: &str) -> Result<u32> {
+    pub fn start(
+        &mut self,
+        bin_dir: &Path,
+        lists_dir: &Path,
+        strategy: &super::Strategy,
+    ) -> Result<u32> {
         if !crate::dns::is_elevated() {
             bail!(
                 "Для запуска WinDivert нужны права администратора. Перезапустите приложение от имени администратора."
@@ -38,9 +43,11 @@ impl Zapret {
         }
         ensure_user_lists(lists_dir)?;
 
-        let exe_path = bin_dir.join("winws.exe");
+        let executable = strategy.engine.executable();
+        let raw_args = &strategy.raw_args;
+        let exe_path = bin_dir.join(executable);
         if !exe_path.exists() {
-            bail!("winws.exe не найден по пути: {}", exe_path.display());
+            bail!("{executable} не найден по пути: {}", exe_path.display());
         }
         validate_args(raw_args)?;
         for dependency in ["WinDivert.dll", "WinDivert64.sys", "cygwin1.dll"] {
@@ -54,7 +61,7 @@ impl Zapret {
         }
 
         self.log
-            .add(format!("Запуск winws.exe из: {}", bin_dir.display()));
+            .add(format!("Запуск {executable} из: {}", bin_dir.display()));
 
         let mut cmd = Command::new(&exe_path);
         cmd.current_dir(bin_dir)
@@ -73,10 +80,12 @@ impl Zapret {
 
         let pid = child.id();
         self.pid = Some(pid);
-        self.log.add(format!("Процесс winws запущен (PID: {pid})"));
+        self.log
+            .add(format!("Процесс {executable} запущен (PID: {pid})"));
         if let Err(error) = crate::children::adopt(&child) {
-            self.log
-                .add(format!("winws не привязан к zUI (PID {pid}): {error}"));
+            self.log.add(format!(
+                "{executable} не привязан к zUI (PID {pid}): {error}"
+            ));
         }
 
         // Читатели вывода из stdout и stderr

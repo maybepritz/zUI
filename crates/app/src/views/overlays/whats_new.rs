@@ -1,11 +1,6 @@
-//! Обзор выпуска: главное изменение крупной карточкой с примером графика,
+//! Обзор выпуска: главное изменение крупной карточкой с примером обновления,
 //! остальные — карточками в два столбца, кнопка «Продолжить» закреплена внизу.
-use crate::components::{
-    card::card,
-    latency_chart::{LiveSeries, live_chart},
-    page_title::page_title,
-    palette, tone,
-};
+use crate::components::{card::card, install_visual, page_title::page_title, palette, tone};
 use crate::{i18n::tr, release, root::RootView};
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::{
@@ -75,42 +70,51 @@ fn change_card(section: NotesSection, cx: &App) -> Div {
         .children(section.items.into_iter().map(|text| item(text, cx)))
 }
 
-/// Пример графика для карточки главного изменения. Точки условные: это иллюстрация
-/// того, как выглядит главная, а не измерение.
-fn sample_chart(cx: &App) -> impl IntoElement {
-    const SPAN: u64 = 15 * 60;
-    let line = |id: &str, index: usize, values: [u64; 16]| LiveSeries {
-        color: tone::service_color(id, index, cx),
-        points: values
-            .into_iter()
-            .enumerate()
-            .map(|(step, ms)| (step as u64 * 60, Some(ms)))
-            .collect(),
-    };
-    live_chart(
-        vec![
-            line(
-                "youtube",
-                0,
-                [
-                    52, 48, 55, 47, 51, 49, 58, 50, 46, 53, 49, 57, 48, 52, 47, 50,
-                ],
-            ),
-            line(
-                "discord",
-                1,
-                [
-                    118, 124, 109, 131, 115, 127, 112, 136, 121, 110, 129, 117, 133, 114, 125, 119,
-                ],
-            ),
-        ],
-        SPAN,
-        SPAN,
-        tone::warning(cx),
-        palette::hairline(),
-        palette::muted(),
-        cx.theme().mode.is_dark(),
-    )
+/// Условный прогресс явно подписан как пример; никакой установки здесь не происходит.
+fn sample_update(cx: &App) -> impl IntoElement {
+    div()
+        .v_flex()
+        .gap_3()
+        .py_4()
+        .child(
+            div()
+                .h_flex()
+                .items_center()
+                .gap_3()
+                .child(img("icon.svg").size_10())
+                .child(
+                    div()
+                        .v_flex()
+                        .gap_1()
+                        .child(div().text_sm().child(tr("install-app-title")))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(palette::muted())
+                                .child(tr("whats-new-update-example")),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .h_flex()
+                .justify_between()
+                .text_xs()
+                .text_color(cx.theme().muted_foreground)
+                .child(tr("install-stage-downloading"))
+                .child(div().font_family(tone::MONO).child("62%")),
+        )
+        .child(
+            install_visual::bar(
+                Some(62),
+                0.,
+                false,
+                cx.theme().foreground,
+                palette::color(palette::ramp().raised),
+            )
+            .w_full()
+            .h(px(4.)),
+        )
 }
 
 /// Первая секция заметок — главное изменение выпуска: крупнее остальных и с примером.
@@ -135,7 +139,7 @@ fn featured_card(section: NotesSection, cx: &App) -> Div {
                         .child(section.title),
                 ),
         )
-        .child(sample_chart(cx))
+        .child(sample_update(cx))
         .child(
             div()
                 .v_flex()

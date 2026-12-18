@@ -29,4 +29,5 @@ pub(crate) struct RootView {
     /// Текст плашки о VPN, которую закрыли кнопкой «Понятно». Другой VPN или
     /// другие сервисы через него — другой текст, и плашка появится снова.
     vpn_dismissed: Option<String>,
+    install_details: bool,
 }

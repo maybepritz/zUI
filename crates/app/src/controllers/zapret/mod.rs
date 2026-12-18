@@ -7,6 +7,7 @@ mod strategies;
 use super::job::Job;
 use crate::i18n::Text;
 use std::path::{Path, PathBuf};
+use z_core::install_progress::InstallProgress;
 use z_core::{
     log::Log,
     settings::Settings,
@@ -18,6 +19,8 @@ pub(crate) enum ZapretUpdate {
     Idle,
     Available(String),
     Updating,
+    Done(String),
+    Failed(String),
 }
 
 pub(crate) struct ZapretController {
@@ -30,6 +33,8 @@ pub(crate) struct ZapretController {
     /// Почему обход не включился или остановился сам; `None`, если всё в порядке.
     pub last_error: Option<Text>,
     pub update_state: ZapretUpdate,
+    pub progress: Option<InstallProgress>,
+    pub install_upgrade: bool,
     job: Job<Result<String, String>>,
     check_job: Job<Result<Option<String>, String>>,
     restart_after: bool,
@@ -74,6 +79,8 @@ impl ZapretController {
             selected_index,
             status,
             update_state: ZapretUpdate::Idle,
+            progress: None,
+            install_upgrade: false,
             job: Job::new(),
             check_job: Job::new(),
             restart_after: false,

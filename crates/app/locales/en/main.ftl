@@ -424,35 +424,82 @@ ui-enable = Enable
 ui-disable = Disable
 
 # Used in: views/overlays/whats_new.rs
-whats-new-summary = The bypass no longer gets lost after a crash or a reboot, the home screen shows latency for every check, and the interface has been rebuilt
+whats-new-summary = zUI supports Zapret2 and earlier Zapret versions. You can now update to 2.0.0
 whats-new-footer = You can open these notes again: Settings → Help
 whats-new-featured = highlight
-whats-new-tagline = after Vega
-whats-new-notes = ## A home screen built on real data
-    - Latency for the last hour: a new point after every check. The daily view is still next to it.
-    - Services have their own colours: YouTube is red, Discord is blurple.
-    - The strategy and the time of the last check are shown under the title.
+whats-new-tagline = after Altair
+whats-new-notes = ## Zapret2 support
+    - If zUI kept offering Zapret 2.0.0, run the update once more in Orion.
+    - zUI selects the engine for each strategy and keeps your custom lists during updates.
+    - When latency changes, pixels form the new value and the card edge lights up in the chart line’s colour.
 
-    ## The bypass does not get lost
-    - "Start with Windows", when turned on as administrator, starts zUI elevated right away, without a prompt.
-    - If zUI closes because of a crash, the bypass and the Telegram proxy stop with it.
-    - Launching zUI again opens the window that is already running.
-    - Updates for zUI and Zapret are checked every 6 hours while the app is running.
+    ## Updates in view
+    - Dedicated screens for updating zUI and installing or updating Zapret.
+    - Real download progress, transfer size, and average download speed.
+    - File checks and installation have their own stages without invented percentages.
 
-    ## Simpler settings and Telegram
-    - Settings are five rows, the rest is under "More settings".
-    - Telegram connects in two steps: turn the proxy on and open the link.
-    - Before removing zUI, `zUI.exe --cleanup` restores DNS and removes autostart.
+    ## A clear result
+    - Errors stay on screen with details and an option to try again.
+    - After updating zUI, just choose Restart.
+    - Exiting during installation cannot interrupt file replacement; you can minimise the window.
 
-    ## A new look
-    - A graphite palette, large titles, a title bar that matches the theme.
-    - The window can no longer be maximized.
-    - The event log is saved to runtime/logs/zui.log.
-
-    ## Changed
-    - The "Comss One" DNS preset is replaced with "DNS AI". Comss that is already applied keeps working; you can restore the previous settings on the DNS tab.
+    ## Bypass under control
+    - A running bypass is restored after updating Zapret. If it was off, it stays off.
+    - See whether the bypass was restored and why it could not start.
+    - Animation respects reduced motion and window activity.
+whats-new-update-example = Update screen preview
 
 # Dynamic UI messages
+
+# Dedicated installation and update screens
+install-app-context = Application update
+install-zapret-context = Components / Zapret
+install-app-title = Updating zUI
+install-app-hint = Your settings and favourites will be kept
+install-zapret-title = Updating Zapret
+install-zapret-first-title = Installing Zapret
+install-zapret-hint = Files and strategies for bypassing blocks
+install-app-ready = Ready to restart
+install-app-ready-hint = The new version is installed. Restart zUI to start using it.
+install-zapret-ready = Zapret installed
+install-zapret-ready-hint = Files and strategies are ready
+install-failed-title = Could not finish installation
+install-failed-hint = The cause is listed in the details. Resolve it, then try again.
+install-stage-preparing = Getting update information
+install-stage-downloading = Downloading update
+install-stage-verifying = Checking files
+install-stage-installing = Installing files
+install-step-download = Download
+install-step-verify = Verify
+install-step-install = Install
+install-step-count = Step { $step } of 3
+install-transfer = { $received } of { $total } MB
+install-transfer-unknown = Downloaded { $received } MB
+install-speed = { $speed } MB/s
+install-preparing-hint = Connecting to GitHub
+install-verifying-hint = Checking file integrity
+install-installing-hint = Keep the application open
+install-complete = Installation complete
+install-failed-status = Installation interrupted
+install-version = Version { $version }
+install-see-details = See the error details below
+install-bypass-paused = Bypass paused
+install-bypass-resume = Your strategy will be started after the update
+install-bypass-running = Bypass is running
+install-bypass-strategy = Using your selected strategy
+install-bypass-off = Bypass is off
+install-bypass-check = Resolve the cause, then enable the bypass on Home
+install-bypass-manual = You can enable it on Home
+install-retry = Try again
+install-return = Go back
+install-keep-version = Keep previous version
+install-restart = Restart zUI
+install-done = Done
+install-details = Details
+install-close-busy = Wait for installation to finish. You can minimise the window.
+install-restart-hint = The bypass will stop briefly during restart
+install-no-app-restart = No need to restart zUI
+install-failed-footer = Try again or return to the application
 
 # Used in: tray.rs
 tray-window-unavailable = Windows window is unavailable

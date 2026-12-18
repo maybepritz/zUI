@@ -1,4 +1,5 @@
 use super::job::{Job, JobPoll};
+use z_core::install_progress::InstallProgress;
 use z_core::log::Log;
 
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
@@ -15,6 +16,9 @@ pub enum UpdateState {
 
 pub struct UpdateController {
     pub state: UpdateState,
+    /// Present until the user acknowledges the result, including a failed installation.
+    pub progress: Option<InstallProgress>,
+    pub restart_error: Option<String>,
     check_job: Job<Result<Option<String>, String>>,
     install_job: Job<Result<String, String>>,
     /// Идёт фоновая повторная проверка: её сбой не показывается как ошибка.
@@ -26,6 +30,8 @@ impl UpdateController {
     pub fn new(log: Log) -> Self {
         Self {
             state: UpdateState::Idle,
+            progress: None,
+            restart_error: None,
             check_job: Job::new(),
             install_job: Job::new(),
             quiet: false,
@@ -56,7 +62,7 @@ impl UpdateController {
         quiet: bool,
         check: impl FnOnce() -> Result<Option<String>, String> + Send + 'static,
     ) {
-        if self.check_job.busy() || self.install_job.busy() {
+        if self.check_job.busy() || self.install_job.busy() || self.progress.is_some() {
             return;
         }
         self.quiet = quiet;
@@ -72,11 +78,26 @@ impl UpdateController {
 
     /// Установка, только если проверка нашла новую версию.
     pub fn install(&mut self) {
-        if !self.is_available() || self.install_job.busy() {
+        let retry = self.progress.is_some() && matches!(self.state, UpdateState::Failed(_));
+        if (!self.is_available() && !retry) || self.install_job.busy() {
             return;
         }
+        self.begin_install(|progress| z_core::updater::install_with_progress(CURRENT, progress));
+    }
+
+    fn begin_install(
+        &mut self,
+        install: impl FnOnce(InstallProgress) -> Result<String, String> + Send + 'static,
+    ) {
+        let progress = InstallProgress::default();
+        self.progress = Some(progress.clone());
+        self.restart_error = None;
         self.state = UpdateState::Installing;
-        self.install_job.spawn(|| z_core::updater::install(CURRENT));
+        self.install_job.spawn(move || install(progress));
+    }
+
+    pub fn installing(&self) -> bool {
+        self.install_job.busy()
     }
 
     /// Скрыть баннер («Позже»).
@@ -86,6 +107,8 @@ impl UpdateController {
             UpdateState::Available(_) | UpdateState::Failed(_)
         ) {
             self.state = UpdateState::Idle;
+            self.progress = None;
+            self.restart_error = None;
         }
     }
 
@@ -101,30 +124,33 @@ impl UpdateController {
     }
 
     pub fn poll(&mut self) {
-        match self.check_job.poll() {
-            JobPoll::Done(Ok(Some(v))) => {
-                self.log.add(crate::i18n::tr_args(
-                    "update-version-available",
-                    &[("version", v.to_string().into())],
-                ));
-                self.state = UpdateState::Available(v);
-            }
-            JobPoll::Done(Ok(None)) if self.quiet => {}
-            JobPoll::Done(Ok(None)) => self.state = UpdateState::Idle,
-            JobPoll::Done(Err(e)) => {
-                self.log.add(crate::i18n::tr_args(
-                    "update-check-error",
-                    &[("error", e.to_string().into())],
-                ));
-                if !self.quiet {
-                    self.state = UpdateState::Failed(e);
+        let checked = self.check_job.poll();
+        if self.progress.is_none() {
+            match checked {
+                JobPoll::Done(Ok(Some(v))) => {
+                    self.log.add(crate::i18n::tr_args(
+                        "update-version-available",
+                        &[("version", v.to_string().into())],
+                    ));
+                    self.state = UpdateState::Available(v);
                 }
+                JobPoll::Done(Ok(None)) if self.quiet => {}
+                JobPoll::Done(Ok(None)) => self.state = UpdateState::Idle,
+                JobPoll::Done(Err(e)) => {
+                    self.log.add(crate::i18n::tr_args(
+                        "update-check-error",
+                        &[("error", e.to_string().into())],
+                    ));
+                    if !self.quiet {
+                        self.state = UpdateState::Failed(e);
+                    }
+                }
+                JobPoll::Lost if self.quiet => {}
+                JobPoll::Lost => {
+                    self.state = UpdateState::Failed(crate::i18n::tr("update-check-interrupted"))
+                }
+                JobPoll::Pending => {}
             }
-            JobPoll::Lost if self.quiet => {}
-            JobPoll::Lost => {
-                self.state = UpdateState::Failed(crate::i18n::tr("update-check-interrupted"))
-            }
-            JobPoll::Pending => {}
         }
         match self.install_job.poll() {
             JobPoll::Done(Ok(v)) => {
@@ -156,7 +182,7 @@ mod tests {
     fn finish(controller: &mut UpdateController) {
         for _ in 0..500 {
             controller.poll();
-            if !controller.check_job.busy() {
+            if !controller.check_job.busy() && !controller.install_job.busy() {
                 return;
             }
             std::thread::sleep(std::time::Duration::from_millis(2));
@@ -196,5 +222,60 @@ mod tests {
         controller.state = UpdateState::Available("1.0.0".into());
         controller.check_background();
         assert!(!controller.check_job.busy());
+    }
+
+    #[test]
+    fn failed_installation_stays_visible_and_retry_uses_fresh_progress() {
+        let mut controller = UpdateController::new(Log::new());
+        controller.check_job.spawn(|| Ok(None));
+        controller.begin_install(|progress| {
+            progress.download(25, Some(100));
+            Err("connection lost".into())
+        });
+        finish(&mut controller);
+        assert!(matches!(&controller.state, UpdateState::Failed(e) if e == "connection lost"));
+        assert_eq!(
+            controller.progress.as_ref().unwrap().snapshot().percent(),
+            Some(25)
+        );
+        controller.begin_check(true, || panic!("must not replace an installation result"));
+        assert!(!controller.check_job.busy());
+
+        controller.begin_install(|progress| {
+            assert_eq!(progress.snapshot().received, 0);
+            Ok("0.4.0".into())
+        });
+        finish(&mut controller);
+        assert!(matches!(&controller.state, UpdateState::Done(v) if v == "0.4.0"));
+        assert!(controller.progress.is_some());
+    }
+
+    #[test]
+    fn busy_installation_cannot_be_dismissed_or_started_twice() {
+        let mut controller = UpdateController::new(Log::new());
+        let (release, wait) = std::sync::mpsc::channel();
+        controller.begin_install(move |_| {
+            wait.recv().unwrap();
+            Ok("0.4.0".into())
+        });
+        controller.progress.as_ref().unwrap().download(7, Some(100));
+        controller.install();
+        controller.dismiss();
+        assert!(controller.installing());
+        assert_eq!(controller.progress.as_ref().unwrap().snapshot().received, 7);
+        release.send(()).unwrap();
+        finish(&mut controller);
+    }
+
+    #[test]
+    fn lost_installer_exposes_an_error_and_can_be_dismissed() {
+        let mut controller = UpdateController::new(Log::new());
+        controller.begin_install(|_| panic!("simulated worker failure"));
+        finish(&mut controller);
+        assert!(matches!(controller.state, UpdateState::Failed(_)));
+        assert!(controller.progress.is_some());
+        controller.dismiss();
+        assert!(controller.progress.is_none());
+        assert!(matches!(controller.state, UpdateState::Idle));
     }
 }

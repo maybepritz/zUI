@@ -1,5 +1,6 @@
 pub mod cards;
 pub mod empty_state;
+pub mod install_visual;
 pub mod latency_chart;
 pub mod layout;
 pub mod modal;
