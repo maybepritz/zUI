@@ -7,6 +7,7 @@ use std::time::Instant;
 struct Reading {
     current: Option<String>,
     transition: Option<(Instant, String)>,
+    sweep: Option<Instant>,
 }
 
 pub(super) struct Frame {
@@ -16,7 +17,26 @@ pub(super) struct Frame {
 }
 
 impl Reading {
-    fn sample(&mut self, next: Option<String>, now: Instant, animate: bool) -> Frame {
+    fn sample(
+        &mut self,
+        next: Option<String>,
+        now: Instant,
+        animate: bool,
+        loading: bool,
+    ) -> Frame {
+        // Finish a short check's sweep and repeat for as long as the check runs.
+        const SWEEP: f32 = 1.15;
+        if !animate {
+            self.sweep = None;
+        } else if self
+            .sweep
+            .is_none_or(|start| now.duration_since(start).as_secs_f32() >= SWEEP)
+        {
+            self.sweep = loading.then_some(now);
+        }
+        let glint = self
+            .sweep
+            .map(|start| now.duration_since(start).as_secs_f32() / SWEEP);
         if self.current != next {
             let old = std::mem::replace(&mut self.current, next);
             self.transition = old.map(|text| (now, text));
@@ -26,8 +46,8 @@ impl Reading {
         }
         if let Some((start, old)) = &self.transition {
             let elapsed = now.duration_since(*start).as_secs_f32();
-            if elapsed < 1.15 {
-                let phase = (elapsed / 0.78).min(1.);
+            if elapsed < 0.78 {
+                let phase = elapsed / 0.78;
                 return Frame {
                     text: if phase < 0.5 {
                         Some(old.clone())
@@ -35,7 +55,7 @@ impl Reading {
                         self.current.clone()
                     },
                     scatter: (1. - (phase * 2. - 1.).abs()).powf(1.3),
-                    glint: Some(elapsed / 1.15),
+                    glint,
                 };
             }
             self.transition = None;
@@ -43,20 +63,27 @@ impl Reading {
         Frame {
             text: self.current.clone(),
             scatter: 0.,
-            glint: None,
+            glint,
         }
     }
 }
 
-pub(super) fn frame(id: &str, next: Option<String>, window: &mut Window, cx: &mut App) -> Frame {
+pub(super) fn frame(
+    id: &str,
+    next: Option<String>,
+    loading: bool,
+    window: &mut Window,
+    cx: &mut App,
+) -> Frame {
     let animate = window.is_window_active() && !cx.reduce_motion();
     let state = window.use_keyed_state(SharedString::from(format!("latency-{id}")), cx, |_, _| {
         Reading::default()
     });
-    let frame = state.update(cx, |reading, _| {
-        reading.sample(next, Instant::now(), animate)
+    let (frame, changing) = state.update(cx, |reading, _| {
+        let frame = reading.sample(next, Instant::now(), animate, loading);
+        (frame, reading.transition.is_some())
     });
-    if frame.glint.is_some() {
+    if changing || frame.glint.is_some() {
         window.request_animation_frame();
     }
     frame
@@ -155,7 +182,7 @@ pub(super) fn glint(progress: f32, color: Hsla) -> impl IntoElement {
             let center = (width + 160.) * progress - 80.;
             let strength = (progress * std::f32::consts::PI).sin();
             let bottom = bounds.bottom() - px(1.);
-            for x in (16..width as usize - 16).step_by(4) {
+            for x in (16..(width as usize).saturating_sub(16)).step_by(4) {
                 let distance = (x as f32 - center) / 96.;
                 if distance.abs() >= 1. {
                     continue;
@@ -180,4 +207,37 @@ pub(super) fn glint(progress: f32, color: Hsla) -> impl IntoElement {
     )
     .absolute()
     .inset_0()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Reading;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn loading_repeats_sweep_but_only_changed_digits_scatter() {
+        let mut reading = Reading::default();
+        let start = Instant::now();
+        let mut sample = |ms, value: &str, loading, animate| {
+            reading.sample(
+                Some(value.into()),
+                start + Duration::from_millis(ms),
+                animate,
+                loading,
+            )
+        };
+        for ms in [0, 500, 1200, 1700] {
+            let frame = sample(ms, "42", true, true);
+            assert!(frame.glint.is_some());
+            assert_eq!(frame.scatter, 0.);
+        }
+        assert_eq!(sample(1800, "42", false, true).scatter, 0.);
+        assert!(sample(2400, "42", false, true).glint.is_none());
+        sample(2500, "56", false, true);
+        let changed = sample(2890, "56", false, true);
+        assert!(changed.scatter > 0.9 && changed.glint.is_none());
+        assert_eq!(sample(3400, "56", false, true).scatter, 0.);
+        let quiet = sample(3500, "77", true, false);
+        assert!(quiet.glint.is_none() && quiet.scatter == 0.);
+    }
 }

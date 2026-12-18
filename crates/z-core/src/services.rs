@@ -101,6 +101,16 @@ pub struct CheckBatch {
     pub telegram_client: Option<bool>,
 }
 
+impl CheckBatch {
+    /// Ответ сервиса подтверждает замер даже при недоступном контрольном сайте.
+    /// Ошибку сети в таком случае нельзя считать сбоем отдельного сервиса.
+    pub fn history_checks(&self) -> impl Iterator<Item = &Check> {
+        self.checks
+            .iter()
+            .filter(|check| self.internet_available || check.availability.connected())
+    }
+}
+
 /// Id Telegram среди проверок. Это не сервис из [`SERVICES`]: его проверяют,
 /// пока работает прокси, и zapret его не чинит.
 pub const TELEGRAM: &str = "telegram";

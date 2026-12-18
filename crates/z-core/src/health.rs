@@ -67,15 +67,12 @@ impl Health {
     }
 
     /// Добавляет результат проверки и возвращает закончившиеся сбои.
-    /// Без интернета проверка не записывается: это не блокировка.
+    /// При недоступном контрольном сайте учитываем только успешные замеры.
     pub fn record(&mut self, batch: &CheckBatch) -> Vec<Outage> {
-        if !batch.internet_available {
-            return Vec::new();
-        }
         let now = batch.checked_at;
         let start = now - now % BUCKET_SECONDS;
         let mut ended = Vec::new();
-        for check in &batch.checks {
+        for check in batch.history_checks() {
             let buckets = self.services.entry(check.id.clone()).or_default();
             if buckets.last().is_none_or(|b| b.start != start) {
                 buckets.push(Bucket {
@@ -132,6 +129,22 @@ mod tests {
             vpn: Default::default(),
             telegram_client: None,
         }
+    }
+
+    #[test]
+    fn control_failure_preserves_measurements_without_creating_outages() {
+        let mut health = Health::default();
+        let mut checks = batch(900, Availability::Reachable, false);
+        checks.checks.push(Check {
+            id: "discord".into(),
+            availability: Availability::NetworkError,
+            latency_ms: 0,
+            via_vpn: false,
+        });
+        health.record(&checks);
+        assert_eq!(health.day("youtube")[0].average_ms(), Some(100));
+        assert!(health.day("discord").is_empty());
+        assert!(health.down_since.is_empty());
     }
 
     #[test]

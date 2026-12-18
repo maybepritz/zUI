@@ -424,29 +424,17 @@ ui-enable = Enable
 ui-disable = Disable
 
 # Used in: views/overlays/whats_new.rs
-whats-new-summary = zUI supports Zapret2 and earlier Zapret versions. You can now update to 2.0.0
-whats-new-footer = You can open these notes again: Settings → Help
+whats-new-summary = Fixed the latency chart and updated service card animations
+whats-new-footer = Reopen these notes in Settings → Help
 whats-new-featured = highlight
-whats-new-tagline = after Altair
-whats-new-notes = ## Zapret2 support
-    - If zUI kept offering Zapret 2.0.0, run the update once more in Orion.
-    - zUI selects the engine for each strategy and keeps your custom lists during updates.
-    - When latency changes, pixels form the new value and the card edge lights up in the chart line’s colour.
+whats-new-tagline = since 0.4.0
+whats-new-notes = ## Latency chart
+    - Both hourly and daily charts now include successful readings even when the control site is unreachable.
+    - If both the service and the control site are unreachable, zUI skips the reading.
 
-    ## Updates in view
-    - Dedicated screens for updating zUI and installing or updating Zapret.
-    - Real download progress, transfer size, and average download speed.
-    - File checks and installation have their own stages without invented percentages.
-
-    ## A clear result
-    - Errors stay on screen with details and an option to try again.
-    - After updating zUI, just choose Restart.
-    - Exiting during installation cannot interrupt file replacement; you can minimise the window.
-
-    ## Bypass under control
-    - A running bypass is restored after updating Zapret. If it was off, it stays off.
-    - See whether the bypass was restored and why it could not start.
-    - Animation respects reduced motion and window activity.
+    ## Service cards
+    - A highlight moves along the edge of each card while the check runs.
+    - Digits only turn into pixels when the value changes.
 whats-new-update-example = Update screen preview
 
 # Dynamic UI messages

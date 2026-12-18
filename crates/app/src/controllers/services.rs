@@ -145,14 +145,12 @@ fn remember(recent: &mut VecDeque<CheckBatch>, batch: CheckBatch) {
 
 impl ServicesController {
     /// Точки одного сервиса за последний час: время проверки и задержка,
-    /// `None` — сервис в эту проверку не открылся. Проверки без интернета пропущены:
-    /// они говорят о сети, а не о сервисе.
+    /// `None` — сервис не открылся при успешной контрольной проверке.
     pub fn recent_points(&self, id: &str) -> Vec<(u64, Option<u64>)> {
         self.recent
             .iter()
-            .filter(|batch| batch.internet_available)
             .filter_map(|batch| {
-                let check = batch.checks.iter().find(|check| check.id == id)?;
+                let check = batch.history_checks().find(|check| check.id == id)?;
                 let latency = check.availability.connected().then_some(check.latency_ms);
                 Some((batch.checked_at, latency))
             })
@@ -240,6 +238,21 @@ mod tests {
             .map(|(at, _)| *at)
             .collect();
         assert_eq!(times, [1_000, 3_800]);
+    }
+
+    #[test]
+    fn live_chart_keeps_successes_when_control_is_unreachable() {
+        let mut controller = ServicesController::new();
+        for at in [10, 70] {
+            remember(
+                &mut controller.recent,
+                batch(at, Availability::Reachable, false),
+            );
+        }
+        assert_eq!(
+            controller.recent_points("youtube"),
+            [(10, Some(40)), (70, Some(40))]
+        );
     }
 
     #[test]
