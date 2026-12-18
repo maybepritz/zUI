@@ -137,7 +137,14 @@ pub fn render(
                 |t, b| t.child(b),
             )
             .when(!rows.is_empty() || telegram.is_some(), |t| {
-                t.child(service_tiles(&rows, telegram.as_ref(), running, window, cx))
+                t.child(service_tiles(
+                    &rows,
+                    telegram.as_ref(),
+                    running,
+                    state.background.services.busy(),
+                    window,
+                    cx,
+                ))
             })
             .child(chart(
                 state,
@@ -409,6 +416,7 @@ fn tile_name(id: &str, index: usize, cx: &mut Context<RootView>) -> Div {
 fn tile(
     service: (&str, usize),
     latency: Option<String>,
+    loading: bool,
     dot: Hsla,
     detail: String,
     window: &mut Window,
@@ -416,7 +424,7 @@ fn tile(
 ) -> impl IntoElement {
     let (id, index) = service;
     let color = tone::service_color(id, index, cx);
-    let frame = latency_fx::frame(id, latency, window, cx);
+    let frame = latency_fx::frame(id, latency, loading, window, cx);
     card(cx)
         .relative()
         .flex_1()
@@ -450,6 +458,7 @@ fn latency_text(check: &Check) -> Option<String> {
 /// Telegram: задержка до серверов, через которые ходит прокси, и подключён ли клиент.
 fn telegram_tile(
     telegram: &TelegramTile,
+    loading: bool,
     window: &mut Window,
     cx: &mut Context<RootView>,
 ) -> impl IntoElement {
@@ -467,7 +476,15 @@ fn telegram_tile(
         (true, Some(true)) => (tone::ok(cx), tr("home-telegram-client")),
     };
     let latency = telegram.last.as_ref().and_then(latency_text);
-    tile((services::TELEGRAM, 0), latency, dot, detail, window, cx)
+    tile(
+        (services::TELEGRAM, 0),
+        latency,
+        loading && telegram.running,
+        dot,
+        detail,
+        window,
+        cx,
+    )
 }
 
 /// Плитка на сервис: название, крупная задержка и состояние за сутки.
@@ -476,6 +493,7 @@ fn service_tiles(
     rows: &[Row],
     telegram: Option<&TelegramTile>,
     running: bool,
+    loading: bool,
     window: &mut Window,
     cx: &mut Context<RootView>,
 ) -> impl IntoElement {
@@ -509,10 +527,18 @@ fn service_tiles(
             .as_ref()
             .filter(|_| !row.down)
             .and_then(latency_text);
-        tiles = tiles.child(tile((&row.id, index), latency, dot, detail, window, cx));
+        tiles = tiles.child(tile(
+            (&row.id, index),
+            latency,
+            loading,
+            dot,
+            detail,
+            window,
+            cx,
+        ));
     }
     if let Some(telegram) = telegram {
-        tiles = tiles.child(telegram_tile(telegram, window, cx));
+        tiles = tiles.child(telegram_tile(telegram, loading, window, cx));
     }
     tiles
 }
