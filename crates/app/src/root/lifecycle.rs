@@ -52,22 +52,37 @@ impl RootView {
         // Живая точка состояния мерцает, только пока обход работает, окно видно
         // и в Windows не выключена анимация. В остальное время кадры не запрашиваются.
         cx.spawn(async move |this, cx| {
+            let mut interval = 100;
             loop {
                 cx.background_executor()
-                    .timer(std::time::Duration::from_millis(100))
+                    .timer(std::time::Duration::from_millis(interval))
                     .await;
-                if this
-                    .update(cx, |this, cx| {
-                        if this.view_data.zapret_running
-                            && !this.state.background.hidden
-                            && !cx.reduce_motion()
-                        {
-                            cx.notify();
-                        }
-                    })
-                    .is_err()
-                {
-                    break;
+                match this.update_in(cx, |this, window, cx| {
+                    let installing = this.state.installation_busy();
+                    if installing {
+                        this.view_data.install = this
+                            .state
+                            .update
+                            .progress
+                            .as_ref()
+                            .or(this.state.zapret.progress.as_ref())
+                            .map(|p| p.snapshot());
+                    }
+                    let visible = !this.state.background.hidden && window.is_window_active();
+                    if (installing || this.view_data.zapret_running)
+                        && visible
+                        && (installing || !cx.reduce_motion())
+                    {
+                        cx.notify();
+                    }
+                    if installing && visible && !cx.reduce_motion() {
+                        33
+                    } else {
+                        100
+                    }
+                }) {
+                    Ok(next) => interval = next,
+                    Err(_) => break,
                 }
             }
         })
@@ -92,8 +107,15 @@ impl RootView {
                         }
                         crate::components::palette::ensure(cx);
                         if this.tray.as_ref().is_some_and(Tray::take_quit_request) {
-                            cx.defer(|cx| cx.quit());
-                            return;
+                            if this.state.installation_busy() {
+                                this.state.event(
+                                    crate::notifications::EventKind::Error,
+                                    i18n::tr("install-close-busy"),
+                                );
+                            } else {
+                                cx.defer(|cx| cx.quit());
+                                return;
+                            }
                         }
                         this.state.poll();
                         this.refresh_and_notify(cx);
@@ -123,6 +145,7 @@ impl RootView {
             settings_advanced: false,
             chart_hour: true,
             vpn_dismissed: None,
+            install_details: false,
             view_data: Default::default(),
             strategy_filters,
         };

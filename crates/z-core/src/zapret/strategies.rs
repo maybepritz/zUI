@@ -2,7 +2,7 @@
 use super::Strategy;
 #[cfg(test)]
 use super::strategy_parser::parse_bat_args;
-use super::strategy_parser::{game_ports, parse_with_game_filter, strategy_sort_key};
+use super::strategy_parser::{game_ports, parse_strategy, strategy_sort_key};
 use anyhow::{Context as _, Result, bail};
 use std::{fs, path::Path};
 
@@ -40,6 +40,15 @@ pub fn load_strategies(zapret_dir: &Path) -> Result<Vec<Strategy>> {
 
     let bin_str = format!("{}\\", bin_dir.display());
     let lists_str = format!("{}\\", lists_dir.display());
+    let lua = format!("{}\\", zapret_dir.join("lua").display());
+    let ws = fs::read_to_string(zapret_dir.join("utils/youtube_ws.enabled"))
+        .unwrap_or_else(|_| "mode=ws-disorder".into())
+        .to_ascii_lowercase();
+    let mode = ws
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("mode="))
+        .next_back()
+        .unwrap_or("disabled");
     let game = game_ports(
         &fs::read_to_string(zapret_dir.join("utils/game_filter.enabled")).unwrap_or_default(),
     );
@@ -65,12 +74,19 @@ pub fn load_strategies(zapret_dir: &Path) -> Result<Vec<Strategy>> {
             .to_string();
 
         if let Ok(content) = fs::read_to_string(&path)
-            && let Some(raw_args) =
-                parse_with_game_filter(&content, &bin_str, &lists_str, (&game.0, &game.1))
+            && let Some((engine, raw_args)) = parse_strategy(
+                &content,
+                &bin_str,
+                &lists_str,
+                (&game.0, &game.1),
+                &lua,
+                mode,
+            )
         {
             strategies.push(Strategy {
                 name,
                 file_name,
+                engine,
                 raw_args,
             });
         }
@@ -86,9 +102,15 @@ pub(super) fn validate_args(args: &str) -> Result<()> {
     if args.is_empty() || args.contains('%') {
         bail!("Стратегия пуста или содержит неизвестные переменные BAT");
     }
-    // В поддерживаемых стратегиях Flowseal все пути к файлам в кавычках.
+    // --lua-init="..." задаёт код, а --lua-init=@"..." ссылается на файл.
+    let mut previous = "";
     for (index, part) in args.split('"').enumerate() {
-        if index % 2 == 1 && !Path::new(part).is_file() {
+        if index % 2 == 0 {
+            previous = part;
+        } else if !previous.ends_with("--name=")
+            && !previous.ends_with("--lua-init=")
+            && !Path::new(part).is_file()
+        {
             bail!("Не найден файл стратегии: {part}");
         }
     }
@@ -109,7 +131,7 @@ mod tests {
             let strats = load_strategies(zapret_dir).expect("Failed to load strategies");
             assert!(!strats.is_empty(), "Strategies should not be empty");
             assert_eq!(strats[0].name, "general");
-            assert!(strats[0].raw_args.contains("--wf-tcp="));
+            assert!(strats[0].raw_args.contains("--wf-tcp"));
         }
     }
 
@@ -123,9 +145,11 @@ mod tests {
     fn winws_accepts_every_strategy() {
         use std::os::windows::process::CommandExt;
         let dir = std::path::PathBuf::from(std::env::var_os("ZUI_ZAPRET_DIR").unwrap());
-        let winws = dir.join("bin/winws.exe");
+        let bin = dir.join("bin");
+        ensure_user_lists(&dir.join("lists")).unwrap();
         for strategy in load_strategies(&dir).unwrap() {
-            let output = std::process::Command::new(&winws)
+            let output = std::process::Command::new(bin.join(strategy.engine.executable()))
+                .current_dir(&bin)
                 .raw_arg("--dry-run")
                 .raw_arg(&strategy.raw_args)
                 .output()

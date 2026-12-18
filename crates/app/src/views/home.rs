@@ -1,5 +1,6 @@
 //! Главная: работает ли обход, открываются ли сервисы и как меняется задержка.
 //! Всё на экране построено на проверках сервисов; украшений без данных здесь нет.
+mod latency_fx;
 use crate::components::{
     card::card,
     cards::admin_notice::admin_notice,
@@ -54,6 +55,7 @@ pub fn render(
     data: &ViewData,
     chart_hour: bool,
     vpn_dismissed: Option<&str>,
+    window: &mut Window,
     cx: &mut Context<RootView>,
 ) -> AnyElement {
     let running = data.zapret_running;
@@ -135,7 +137,7 @@ pub fn render(
                 |t, b| t.child(b),
             )
             .when(!rows.is_empty() || telegram.is_some(), |t| {
-                t.child(service_tiles(&rows, telegram.as_ref(), running, cx))
+                t.child(service_tiles(&rows, telegram.as_ref(), running, window, cx))
             })
             .child(chart(
                 state,
@@ -405,26 +407,26 @@ fn tile_name(id: &str, index: usize, cx: &mut Context<RootView>) -> Div {
 
 /// Плитка: название, крупная задержка (или прочерк) и строка состояния.
 fn tile(
-    name: Div,
+    service: (&str, usize),
     latency: Option<String>,
     dot: Hsla,
     detail: String,
+    window: &mut Window,
     cx: &mut Context<RootView>,
 ) -> impl IntoElement {
-    // Три плитки (два сервиса и Telegram) встают в ряд и в окне минимальной ширины.
+    let (id, index) = service;
+    let color = tone::service_color(id, index, cx);
+    let frame = latency_fx::frame(id, latency, window, cx);
     card(cx)
+        .relative()
         .flex_1()
         .min_w(px(160.))
         .gap_3()
-        .child(name)
-        .child(
-            div()
-                .text_size(px(30.))
-                .line_height(relative(1.))
-                .font_weight(FontWeight::MEDIUM)
-                .when(latency.is_none(), |d| d.text_color(palette::muted()))
-                .child(latency.unwrap_or_else(|| "—".into())),
-        )
+        .when_some(frame.glint, |tile, progress| {
+            tile.child(latency_fx::glint(progress, color))
+        })
+        .child(tile_name(id, index, cx))
+        .child(frame.value(color, cx))
         .child(
             div()
                 .h_flex()
@@ -446,7 +448,11 @@ fn latency_text(check: &Check) -> Option<String> {
 }
 
 /// Telegram: задержка до серверов, через которые ходит прокси, и подключён ли клиент.
-fn telegram_tile(telegram: &TelegramTile, cx: &mut Context<RootView>) -> impl IntoElement {
+fn telegram_tile(
+    telegram: &TelegramTile,
+    window: &mut Window,
+    cx: &mut Context<RootView>,
+) -> impl IntoElement {
     let connected = telegram.last.as_ref().map(|c| c.availability.connected());
     let via_vpn = telegram.last.as_ref().is_some_and(|c| c.via_vpn);
     let (dot, detail) = match (telegram.running, connected) {
@@ -461,8 +467,7 @@ fn telegram_tile(telegram: &TelegramTile, cx: &mut Context<RootView>) -> impl In
         (true, Some(true)) => (tone::ok(cx), tr("home-telegram-client")),
     };
     let latency = telegram.last.as_ref().and_then(latency_text);
-    let name = tile_name(services::TELEGRAM, 0, cx);
-    tile(name, latency, dot, detail, cx)
+    tile((services::TELEGRAM, 0), latency, dot, detail, window, cx)
 }
 
 /// Плитка на сервис: название, крупная задержка и состояние за сутки.
@@ -471,6 +476,7 @@ fn service_tiles(
     rows: &[Row],
     telegram: Option<&TelegramTile>,
     running: bool,
+    window: &mut Window,
     cx: &mut Context<RootView>,
 ) -> impl IntoElement {
     let mut tiles = div().h_flex().flex_wrap().items_stretch().gap_4();
@@ -503,11 +509,10 @@ fn service_tiles(
             .as_ref()
             .filter(|_| !row.down)
             .and_then(latency_text);
-        let name = tile_name(&row.id, index, cx);
-        tiles = tiles.child(tile(name, latency, dot, detail, cx));
+        tiles = tiles.child(tile((&row.id, index), latency, dot, detail, window, cx));
     }
     if let Some(telegram) = telegram {
-        tiles = tiles.child(telegram_tile(telegram, cx));
+        tiles = tiles.child(telegram_tile(telegram, window, cx));
     }
     tiles
 }

@@ -106,7 +106,7 @@ fn check_one(
         failed,
         error: None,
     };
-    if let Err(e) = zapret.start(&dir.join("bin"), &dir.join("lists"), &s.raw_args) {
+    if let Err(e) = zapret.start(&dir.join("bin"), &dir.join("lists"), s) {
         score.error = Some(format!("{e:#}"));
         return Some(score);
     }

@@ -14,7 +14,8 @@ impl RootView {
                 menu.child(
                     SidebarMenuItem::new(tab.title())
                         .icon(tab.icon())
-                        .active(self.tab == tab)
+                        .active(self.tab == tab && !self.state.installation_visible())
+                        .disable(self.state.installation_visible())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.on_navigate(tab, cx);
                         })),
@@ -52,7 +53,9 @@ impl RootView {
     fn sidebar_status(&self, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::components::{palette, tone};
         let running = self.view_data.zapret_running;
-        let (dot, label) = if self.state.picking() {
+        let (dot, label) = if self.state.zapret.installing() && self.state.zapret.will_resume() {
+            (tone::warning(cx), crate::i18n::tr("install-bypass-paused"))
+        } else if self.state.picking() {
             (tone::warning(cx), crate::i18n::tr("pick-running"))
         } else if running {
             // Та же живая точка, что на главной: мерцает, пока обход работает.

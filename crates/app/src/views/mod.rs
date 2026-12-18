@@ -1,5 +1,6 @@
 pub mod dns;
 pub mod home;
+pub mod installation;
 pub mod logs;
 pub mod overlays;
 pub mod settings;

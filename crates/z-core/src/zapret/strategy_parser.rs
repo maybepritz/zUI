@@ -22,27 +22,74 @@ pub(crate) fn strategy_sort_key(name: &str) -> (u8, usize, String) {
     (5, 0, name.to_string())
 }
 
-/// Извлечение аргументов команды winws.exe из текста .bat файла
 #[cfg(test)]
 pub(crate) fn parse_bat_args(content: &str, bin_str: &str, lists_str: &str) -> Option<String> {
     parse_with_game_filter(content, bin_str, lists_str, ("12", "12"))
 }
 
-pub(crate) fn parse_with_game_filter(
+#[cfg(test)]
+fn parse_with_game_filter(
+    content: &str,
+    bin: &str,
+    lists: &str,
+    ports: (&str, &str),
+) -> Option<String> {
+    parse_strategy(content, bin, lists, ports, "", "disabled").map(|(_, args)| args)
+}
+
+use super::Engine;
+
+// Flowseal 2.0.0 service.bat: expand only the supported modes, never execute BAT.
+fn youtube_ws(mode: &str, lua: &str) -> (String, String) {
+    let (actions, extra) = match mode {
+        "ws-fake" => (
+            "--lua-desync=fake:blob=gz:tcp_seq=-10000:tcp_ack=-66000:ip_id=zero:repeats=5 --lua-desync=multidisorder:pos=1,midsld:ip_id=zero",
+            " --blob=gz:0x00000000",
+        ),
+        "ws-disorder" => ("--lua-desync=multidisorder:pos=1,midsld-1:ip_id=zero", ""),
+        "ws-disorder2" => (
+            "--lua-desync=multidisorder:pos=1,sld+2,midsld+2,endhost-3:ip_id=zero",
+            "",
+        ),
+        _ => return Default::default(),
+    };
+    let options = format!(
+        r#"--wf-tcp-empty=1 --ipcache-hostname=1 --lua-init=@"{lua}wssize-compensate.lua" --lua-init=@"{lua}wssize-retry.lua"{extra}"#
+    );
+    let profile = format!(
+        "--name=GooglevideoWS --filter-tcp=443 --hostlist-domains=googlevideo.com --payload=all --in-range=-s1 --lua-desync=wssize_first_retry --lua-desync=wssize_compensate --in-range=x --lua-desync=wssize:wsize=1:scale=1 --payload=tls_client_hello {actions} --new"
+    );
+    (options, profile)
+}
+
+pub(crate) fn parse_strategy(
     content: &str,
     bin_str: &str,
     lists_str: &str,
     ports: (&str, &str),
-) -> Option<String> {
-    // Смена регистра ASCII сохраняет смещения байтов UTF-8, в отличие от to_lowercase.
-    // Пропускаем упоминания в комментариях и останавливаемся ровно в конце команды.
-    let command = content.lines().find(|line| {
-        let lower = line.trim().to_ascii_lowercase();
-        !lower.starts_with("rem ")
-            && !lower.starts_with("::")
-            && (lower.contains("winws.exe\"") || lower.contains("winws.exe "))
+    lua: &str,
+    mode: &str,
+) -> Option<(Engine, String)> {
+    let (command, engine, offset) = content.lines().find_map(|line| {
+        let lower = line.to_ascii_lowercase();
+        if lower.trim_start().starts_with("rem ") || lower.trim_start().starts_with("::") {
+            return None;
+        }
+        [Engine::Winws, Engine::Winws2]
+            .into_iter()
+            .find_map(|engine| {
+                let exe = engine.executable();
+                let start = lower.find(exe)?;
+                let end = start + exe.len();
+                let prefix = &lower[..start];
+                if !prefix.is_empty() && !prefix.ends_with([' ', '\t', '"', '\\', '/', '%']) {
+                    return None;
+                }
+                lower[end..]
+                    .starts_with(['"', ' ', '\t'])
+                    .then_some((line, engine, end))
+            })
     })?;
-    let offset = command.to_ascii_lowercase().find("winws.exe")? + 9;
     let start = content.find(command)? + offset;
     let remainder = content[start..]
         .strip_prefix('"')
@@ -70,7 +117,11 @@ pub(crate) fn parse_with_game_filter(
     let mut full = parts.join(" ");
 
     // Замена переменных путей и фильтров
+    let (options, profile) = youtube_ws(mode, lua);
     for (key, value) in [
+        ("%lua%", lua),
+        ("%youtubewsoptions%", options.as_str()),
+        ("%youtubewsprofile%", profile.as_str()),
         ("%bin%", bin_str),
         ("%lists%", lists_str),
         ("%gamefiltertcp%", ports.0),
@@ -95,7 +146,7 @@ pub(crate) fn parse_with_game_filter(
     if full.is_empty() {
         None
     } else {
-        Some(full.to_string())
+        Some((engine, full.to_string()))
     }
 }
 
@@ -218,6 +269,22 @@ mod tests {
         );
     }
     #[test]
+    fn zapret2_profiles_and_paths() {
+        let bat = r#"start "zapret" "%BIN%WINWS2.EXE" %YoutubeWSOptions% ^
+--lua-init=@"%LUA%blobs.lua" %YoutubeWSProfile% --name="Domain Quic" --filter-tcp=%GameFilterTCP%"#;
+        for mode in ["disabled", "ws-fake", "ws-disorder", "ws-disorder2"] {
+            let (engine, args) =
+                parse_strategy(bat, "", "", ("443", "12"), "C:\\Мой путь\\lua\\", mode).unwrap();
+            assert_eq!(engine, Engine::Winws2);
+            assert!(!args.contains('%'));
+            assert!(args.contains(r#"--lua-init=@"C:\Мой путь\lua\blobs.lua""#));
+            assert!(args.ends_with("--filter-tcp=443"));
+            assert_eq!(args.contains("--name=GooglevideoWS"), mode != "disabled");
+            assert_eq!(args.contains("--blob=gz:"), mode == "ws-fake");
+        }
+    }
+
+    #[test]
     fn natural_strategy_order() {
         let mut names = [
             "general (ALT10)",
@@ -249,41 +316,38 @@ mod tests {
                     .into_iter()
                     .map(std::path::PathBuf::from),
             )
-            .find(|p| p.join("bin/winws.exe").is_file());
+            .find(|p| crate::zapret::install::is_installed(p));
         let Some(root) = root else {
             return;
         };
         let root = std::path::absolute(root).unwrap();
-        let bin = format!("{}\\", root.join("bin").display());
-        let lists = format!("{}\\", root.join("lists").display());
-        let mut count = 0;
-        for entry in std::fs::read_dir(&root).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().is_none_or(|e| e != "bat")
-                || path.file_name().unwrap() == "service.bat"
-            {
-                continue;
-            }
-            let script = std::fs::read_to_string(&path).unwrap();
-            let args = parse_bat_args(&script, &bin, &lists).expect("strategy command missing");
+        if std::env::var_os("ZUI_ZAPRET_DIR").is_some() {
+            crate::zapret::ensure_user_lists(&root.join("lists")).unwrap();
+        }
+        let strategies = crate::zapret::load_strategies(&root).unwrap();
+        let count = strategies.len();
+        let expected = std::fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .filter(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .to_ascii_lowercase()
+                    .starts_with("general")
+                    && e.path().extension().is_some_and(|ext| ext == "bat")
+            })
+            .count();
+        assert_eq!(count, expected);
+        for strategy in strategies {
+            let args = &strategy.raw_args;
             assert!(
-                !args.contains('%'),
-                "unresolved variable in {}",
-                path.display()
+                root.join("bin")
+                    .join(strategy.engine.executable())
+                    .is_file()
             );
-            // Экранирование cmd снято: `^` остаётся только внутри кавычек.
-            assert!(
-                args.split('"').step_by(2).all(|part| !part.contains('^')),
-                "batch escape left in {}",
-                path.display()
-            );
-            assert!(args.contains("--wf-tcp="));
-            for (i, part) in args.split('"').enumerate() {
-                if i % 2 == 1 {
-                    assert!(std::path::Path::new(part).is_file(), "missing file: {part}");
-                }
-            }
-            count += 1;
+            assert!(args.contains("--wf-tcp"));
+            assert!(args.split('"').step_by(2).all(|part| !part.contains('^')));
+            crate::zapret::strategies::validate_args(args).unwrap();
         }
         assert!(count > 0);
         println!("Checked {count} bundled strategies");

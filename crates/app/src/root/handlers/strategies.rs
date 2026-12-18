@@ -69,6 +69,10 @@ impl RootView {
     }
 
     pub(crate) fn on_install_zapret(&mut self, cx: &mut Context<Self>) {
+        if self.state.update.installing() || self.state.diagnostics.busy() {
+            return;
+        }
+        self.install_details = false;
         self.state.zapret.install();
         self.refresh_and_notify(cx);
     }

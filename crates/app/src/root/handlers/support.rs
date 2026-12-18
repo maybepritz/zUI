@@ -11,6 +11,7 @@ impl RootView {
     }
 
     pub(crate) fn on_install_update(&mut self, cx: &mut Context<Self>) {
+        self.install_details = false;
         self.state.install_update();
         self.refresh_and_notify(cx);
     }
@@ -19,6 +20,7 @@ impl RootView {
         if self.state.restart_app() {
             cx.defer(|cx| cx.quit());
         }
+        self.refresh_and_notify(cx);
     }
 
     pub(crate) fn on_dismiss_zapret_update(&mut self, cx: &mut Context<Self>) {
@@ -27,8 +29,20 @@ impl RootView {
     }
 
     pub(crate) fn on_update_zapret(&mut self, cx: &mut Context<Self>) {
-        self.state.zapret.update();
+        self.install_details = false;
+        self.state.update_zapret(false);
         self.refresh_and_notify(cx);
+    }
+
+    pub(crate) fn on_retry_zapret_install(&mut self, cx: &mut Context<Self>) {
+        self.install_details = false;
+        self.state.update_zapret(true);
+        self.refresh_and_notify(cx);
+    }
+
+    pub(crate) fn on_install_details(&mut self, cx: &mut Context<Self>) {
+        self.install_details = !self.install_details;
+        cx.notify();
     }
 
     pub(crate) fn on_clear_logs(&mut self, cx: &mut Context<Self>) {
@@ -85,6 +99,14 @@ impl RootView {
         cx.open_url("https://github.com/maybepritz/zui/issues/new");
     }
     pub(crate) fn on_quit(&mut self, cx: &mut Context<Self>) {
+        if self.state.installation_busy() {
+            self.state.event(
+                crate::notifications::EventKind::Error,
+                tr("install-close-busy"),
+            );
+            self.refresh_and_notify(cx);
+            return;
+        }
         cx.defer(|cx| cx.quit());
     }
 }

@@ -27,6 +27,7 @@ pub(super) struct TestRun {
 impl AppState {
     pub fn start_test(&mut self, mode: TestMode) {
         if self.diagnostics.busy()
+            || self.installation_visible()
             || self.zapret.installing()
             || matches!(self.update.state, UpdateState::Installing)
             || !z_core::dns::is_elevated()

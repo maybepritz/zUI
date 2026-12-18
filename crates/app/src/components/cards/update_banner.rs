@@ -100,6 +100,6 @@ pub fn zapret_update_banner(state: &AppState, cx: &mut Context<RootView>) -> Opt
             ),
         ),
         ZapretUpdate::Updating => banner(tr("ui-updating-zapret"), div()),
-        ZapretUpdate::Idle => return None,
+        ZapretUpdate::Idle | ZapretUpdate::Done(_) | ZapretUpdate::Failed(_) => return None,
     })
 }

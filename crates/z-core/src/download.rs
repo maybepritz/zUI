@@ -1,3 +1,4 @@
+use crate::install_progress::{InstallProgress, InstallStage};
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -27,6 +28,17 @@ pub fn fetch_latest(
     part: &Path,
     log: &dyn Fn(&str),
 ) -> Result<String> {
+    fetch_latest_with_progress(source, pick, part, log, &InstallProgress::default())
+}
+
+pub fn fetch_latest_with_progress(
+    source: &Source,
+    pick: impl Fn(&[Value]) -> Option<&Value>,
+    part: &Path,
+    log: &dyn Fn(&str),
+    progress: &InstallProgress,
+) -> Result<String> {
+    progress.stage(InstallStage::Preparing);
     let runtime = tokio::runtime::Runtime::new()?;
     runtime.block_on(async {
         let client = crate::net::client(Duration::from_secs(15), Duration::from_secs(300))?;
@@ -80,6 +92,7 @@ pub fn fetch_latest(
             ))?;
 
         let result: Result<()> = async {
+            progress.download(0, Some(size));
             let mut response = client.get(url).send().await?.error_for_status()?;
             let mut hash = Sha256::new();
             let mut received = 0u64;
@@ -95,12 +108,14 @@ pub fn fetch_latest(
                 }
                 hash.update(&chunk);
                 output.write_all(&chunk)?;
+                progress.download(received, Some(size));
                 let step = received * 4 / size;
                 if step > last_step && step < 4 {
                     last_step = step;
                     log(&format!("Загружено {}%", step * 25));
                 }
             }
+            progress.stage(InstallStage::Verifying);
             let actual: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
             verify(size, received, digest, &actual)?;
             if header != source.magic {

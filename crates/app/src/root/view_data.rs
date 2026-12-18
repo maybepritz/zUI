@@ -20,6 +20,7 @@ pub(crate) struct ViewData {
     pub scores: Vec<Score>,
     pub logs: Vec<String>,
     pub now: u64,
+    pub install: Option<z_core::install_progress::InstallSnapshot>,
 }
 
 impl ViewData {
@@ -50,6 +51,12 @@ impl ViewData {
             scores: state.diagnostics.rows(),
             logs: state.log.get(),
             now: z_core::clock::now(),
+            install: state
+                .update
+                .progress
+                .as_ref()
+                .or(state.zapret.progress.as_ref())
+                .map(|p| p.snapshot()),
         }
     }
 }
