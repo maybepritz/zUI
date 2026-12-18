@@ -18,7 +18,7 @@ pub fn install_card(
         .gap_5()
         .px_6()
         .py_10()
-        .child(img("icon.svg").size_12().rounded_lg())
+        .child(crate::components::logo::logo(rems(3.)).rounded_lg())
         .child(
             div()
                 .v_flex()

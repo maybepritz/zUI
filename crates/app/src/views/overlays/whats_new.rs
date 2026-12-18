@@ -81,7 +81,7 @@ fn sample_update(cx: &App) -> impl IntoElement {
                 .h_flex()
                 .items_center()
                 .gap_3()
-                .child(img("icon.svg").size_10())
+                .child(crate::components::logo::logo(rems(2.5)))
                 .child(
                     div()
                         .v_flex()

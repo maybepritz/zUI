@@ -3,6 +3,7 @@ pub mod empty_state;
 pub mod install_visual;
 pub mod latency_chart;
 pub mod layout;
+pub mod logo;
 pub mod modal;
 pub mod palette;
 pub mod rows;
