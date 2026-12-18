@@ -193,8 +193,10 @@ pub(crate) fn render(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(16.))
-        .bg(palette::color(palette::ramp().card))
+        .when(done || failed, |tile| {
+            tile.rounded(px(16.))
+                .bg(palette::color(palette::ramp().card))
+        })
         .child(if done || failed {
             Icon::new(if failed {
                 LucideIcon::TriangleAlert
@@ -205,7 +207,7 @@ pub(crate) fn render(
             .text_color(accent)
             .into_any_element()
         } else {
-            img("icon.svg").size_16().into_any_element()
+            crate::components::logo::logo(rems(4.)).into_any_element()
         });
     let signal = div()
         .relative()

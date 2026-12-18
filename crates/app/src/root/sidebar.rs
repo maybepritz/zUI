@@ -32,7 +32,7 @@ impl RootView {
                         .flex()
                         .items_center()
                         .gap_2()
-                        .child(img("icon.svg").size_10().rounded_sm())
+                        .child(crate::components::logo::logo(rems(2.5)).rounded_sm())
                         .child(
                             div()
                                 .text_base()

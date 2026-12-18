@@ -1,12 +1,15 @@
 <p align="center">
-  <img src="crates/app/assets/icon.svg" width="72" height="72" alt="Логотип zUI">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="crates/app/assets/mark-white.svg">
+    <img src="crates/app/assets/mark.svg" width="72" height="72" alt="Логотип zUI — Pixel Z">
+  </picture>
 </p>
 
 <h1 align="center">zUI</h1>
 
 <p align="center">
-  <b>Обход блокировок YouTube и Discord одной кнопкой</b><br>
-  Графическое приложение для <a href="https://github.com/Flowseal/zapret-discord-youtube">zapret-discord-youtube</a>: само подбирает стратегию, следит, что сервисы открываются, и не теряет обход после сбоя или перезагрузки.
+  <b>Графический интерфейс для Zapret и Zapret2 на Windows</b><br>
+  zUI подбирает стратегию из <a href="https://github.com/Flowseal/zapret-discord-youtube">сборки Flowseal</a>, проверяет доступность YouTube и Discord и показывает задержку на графике.
 </p>
 
 <p align="center">
@@ -16,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/maybepritz/zUI/releases/latest"><b>Скачать</b></a> ·
+  <a href="https://github.com/maybepritz/zUI/releases/latest/download/zUI-x86_64-pc-windows-msvc.zip"><b>Скачать для Windows x64</b></a> ·
   <a href="CHANGELOG.md">Что нового</a> ·
   <a href="https://github.com/maybepritz/zUI/issues/new">Сообщить о проблеме</a> ·
   <a href="docs/localization.md">Добавить перевод</a>
@@ -68,7 +71,6 @@ Zapret обходит блокировки, но требует знать, чт
 - **В 0.4.1 исправлен график задержки.** Успешные замеры попадают на графики «Час» и «Сутки», даже если контрольный сайт недоступен. Во время проверки по карточке проходит блик, а пиксели появляются только при смене числа.
 
 - **Снова работает обновление Zapret.** zUI поддерживает Flowseal 2.0.0 с ядром Zapret2 и прежние сборки с `winws.exe`. Если обновление предлагалось после каждого запуска, сначала обновите zUI до Orion, затем повторите обновление Zapret.
-- **Новые замеры на главной.** При изменении задержки цифры собираются из пикселей, а край карточки подсвечивается в цвет линии на графике.
 
 - **Обновления на виду** – отдельные экраны для zUI и Zapret, настоящий прогресс загрузки, этапы проверки и установки.
 - **Понятный результат** – подробности ошибки, повторная попытка и перезапуск после обновления zUI.
@@ -221,6 +223,10 @@ cargo run -p z-i18n --bin check-locales --locked
 - [Lucide](https://lucide.dev) – иконки.
 
 zUI развивается независимо от авторов Zapret и Telegram-прокси.
+
+## Логотип
+
+В сборках из исходников Pixel Z меняет цвет вместе с темой интерфейса. На панели задач и в трее Windows знак расположен на графитовом фоне. [Значок и векторные версии](docs/brand/README.md).
 
 ## Лицензия
 

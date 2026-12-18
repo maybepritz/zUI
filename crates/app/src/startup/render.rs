@@ -138,7 +138,7 @@ impl Render for StartupView {
                             .items_center()
                             .w_full()
                             .max_w(px(400.))
-                            .child(img("icon.svg").size(px(80.)))
+                            .child(crate::components::logo::logo(px(80.)))
                             .child(
                                 div()
                                     .mt_3()
