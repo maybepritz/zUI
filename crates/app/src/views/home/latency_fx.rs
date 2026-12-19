@@ -13,7 +13,7 @@ struct Reading {
 pub(super) struct Frame {
     text: Option<String>,
     scatter: f32,
-    pub(super) glint: Option<f32>,
+    pub(super) sweep: Option<f32>,
 }
 
 impl Reading {
@@ -23,20 +23,27 @@ impl Reading {
         now: Instant,
         animate: bool,
         loading: bool,
+        delay: f32,
     ) -> Frame {
         // Finish a short check's sweep and repeat for as long as the check runs.
-        const SWEEP: f32 = 1.15;
+        const SWEEP: f32 = 1.9;
         if !animate {
             self.sweep = None;
         } else if self
             .sweep
-            .is_none_or(|start| now.duration_since(start).as_secs_f32() >= SWEEP)
+            .is_none_or(|start| now.saturating_duration_since(start).as_secs_f32() >= SWEEP)
         {
-            self.sweep = loading.then_some(now);
+            self.sweep = loading.then(|| {
+                if self.sweep.is_some() {
+                    now
+                } else {
+                    now + std::time::Duration::from_secs_f32(delay)
+                }
+            });
         }
-        let glint = self
+        let sweep = self
             .sweep
-            .map(|start| now.duration_since(start).as_secs_f32() / SWEEP);
+            .map(|start| now.saturating_duration_since(start).as_secs_f32() / SWEEP);
         if self.current != next {
             let old = std::mem::replace(&mut self.current, next);
             self.transition = old.map(|text| (now, text));
@@ -55,7 +62,7 @@ impl Reading {
                         self.current.clone()
                     },
                     scatter: (1. - (phase * 2. - 1.).abs()).powf(1.3),
-                    glint,
+                    sweep,
                 };
             }
             self.transition = None;
@@ -63,13 +70,14 @@ impl Reading {
         Frame {
             text: self.current.clone(),
             scatter: 0.,
-            glint,
+            sweep,
         }
     }
 }
 
 pub(super) fn frame(
     id: &str,
+    index: usize,
     next: Option<String>,
     loading: bool,
     window: &mut Window,
@@ -80,10 +88,16 @@ pub(super) fn frame(
         Reading::default()
     });
     let (frame, changing) = state.update(cx, |reading, _| {
-        let frame = reading.sample(next, Instant::now(), animate, loading);
+        let frame = reading.sample(
+            next,
+            Instant::now(),
+            animate,
+            loading,
+            index.min(4) as f32 * 0.1,
+        );
         (frame, reading.transition.is_some())
     });
-    if changing || frame.glint.is_some() {
+    if changing || frame.sweep.is_some() {
         window.request_animation_frame();
     }
     frame
@@ -174,34 +188,56 @@ fn paint_digits(
     }
 }
 
-pub(super) fn glint(progress: f32, color: Hsla) -> impl IntoElement {
+/// Пиксели стоят на сетке. По ней проходит световое пятно, которое
+/// постепенно затухает перед скруглениями и не перекрывает текст.
+fn edge_fade(x: f32, width: f32) -> f32 {
+    ((x.min(width - x) - 6.) / 21.).clamp(0., 1.)
+}
+
+pub(super) fn pixel_sweep(progress: f32, color: Hsla) -> impl IntoElement {
     canvas(
         |_, _, _| (),
         move |bounds, _, window, _| {
             let width = f32::from(bounds.size.width);
-            let center = (width + 160.) * progress - 80.;
-            let strength = (progress * std::f32::consts::PI).sin();
+            let center = (width + 144.) * progress - 72.;
             let bottom = bounds.bottom() - px(1.);
-            for x in (16..(width as usize).saturating_sub(16)).step_by(4) {
-                let distance = (x as f32 - center) / 96.;
-                if distance.abs() >= 1. {
+            let strength = (progress.min(1. - progress) * 8.).clamp(0., 1.);
+            for column in (7..(width as usize).saturating_sub(5)).step_by(5) {
+                let x = column as f32;
+                let distance = x - center;
+                if distance.abs() >= 90. {
                     continue;
                 }
-                let intensity = (1. - distance * distance).powi(2) * strength;
-                let left = bounds.left() + px(x as f32);
+                let fade = strength * edge_fade(x, width);
+                let left = bounds.left() + px(x);
+                let halo = (1. - (distance / 90.).powi(2)).powi(2);
+                // Оставляем свободным нижний угол под радиус рамки.
+                let inset = ((16. - x.min(width - x)).max(0.) / 9.).powi(2) * 5.;
                 let tint = linear_gradient(
                     180.,
                     linear_color_stop(color.opacity(0.), 0.),
-                    linear_color_stop(color.opacity(0.19 * intensity), 1.),
+                    linear_color_stop(color.opacity(0.18 * halo * fade), 1.),
                 );
                 window.paint_quad(fill(
-                    Bounds::new(point(left, bottom - px(48.)), size(px(4.), px(48.))),
+                    Bounds::new(point(left, bottom - px(54.)), size(px(5.), px(54. - inset))),
                     tint,
                 ));
-                window.paint_quad(fill(
-                    Bounds::new(point(left, bottom), size(px(4.), px(1.))),
-                    color.opacity(0.92 * intensity),
-                ));
+                let peak = (-(distance / 42.).powi(2)).exp() * fade;
+                for row in 0..4 {
+                    let k = row as f32;
+                    let shimmer = 0.75 + 0.25 * (x * 82. + k * 13. - progress * 12.).sin();
+                    let alpha = peak * shimmer - 0.2 * k;
+                    if alpha <= 0.02 || (row == 0 && inset > 2.) {
+                        continue;
+                    }
+                    window.paint_quad(fill(
+                        Bounds::new(
+                            point(left, bottom - px(5. + k * 5.)),
+                            size(px(2.7), px(2.7)),
+                        ),
+                        color.opacity(alpha),
+                    ));
+                }
             }
         },
     )
@@ -215,6 +251,21 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
+    fn sweep_fades_at_both_corners() {
+        for width in [160., 224., 352.] {
+            assert_eq!(super::edge_fade(width / 2., width), 1.);
+            for x in [0., 6., 12., 20., 27.] {
+                assert_eq!(
+                    super::edge_fade(x, width),
+                    super::edge_fade(width - x, width)
+                );
+            }
+            assert_eq!(super::edge_fade(6., width), 0.);
+            assert!(super::edge_fade(12., width) < super::edge_fade(20., width));
+        }
+    }
+
+    #[test]
     fn loading_repeats_sweep_but_only_changed_digits_scatter() {
         let mut reading = Reading::default();
         let start = Instant::now();
@@ -224,20 +275,21 @@ mod tests {
                 start + Duration::from_millis(ms),
                 animate,
                 loading,
+                0.,
             )
         };
-        for ms in [0, 500, 1200, 1700] {
+        for ms in [0, 500, 1900, 2500] {
             let frame = sample(ms, "42", true, true);
-            assert!(frame.glint.is_some());
+            assert!(frame.sweep.is_some());
             assert_eq!(frame.scatter, 0.);
         }
-        assert_eq!(sample(1800, "42", false, true).scatter, 0.);
-        assert!(sample(2400, "42", false, true).glint.is_none());
-        sample(2500, "56", false, true);
-        let changed = sample(2890, "56", false, true);
-        assert!(changed.scatter > 0.9 && changed.glint.is_none());
-        assert_eq!(sample(3400, "56", false, true).scatter, 0.);
-        let quiet = sample(3500, "77", true, false);
-        assert!(quiet.glint.is_none() && quiet.scatter == 0.);
+        assert_eq!(sample(2800, "42", false, true).scatter, 0.);
+        assert!(sample(3900, "42", false, true).sweep.is_none());
+        sample(4000, "56", false, true);
+        let changed = sample(4390, "56", false, true);
+        assert!(changed.scatter > 0.9 && changed.sweep.is_none());
+        assert_eq!(sample(4900, "56", false, true).scatter, 0.);
+        let quiet = sample(5000, "77", true, false);
+        assert!(quiet.sweep.is_none() && quiet.scatter == 0.);
     }
 }
