@@ -424,17 +424,17 @@ ui-enable = Enable
 ui-disable = Disable
 
 # Used in: views/overlays/whats_new.rs
-whats-new-summary = Fixed the latency chart and updated service card animations
+whats-new-summary = A new Pixel Z logo and animated service checks
 whats-new-footer = Reopen these notes in Settings → Help
 whats-new-featured = highlight
-whats-new-tagline = since 0.4.0
-whats-new-notes = ## Latency chart
-    - Both hourly and daily charts now include successful readings even when the control site is unreachable.
-    - If both the service and the control site are unreachable, zUI skips the reading.
+whats-new-tagline = since 0.4.1
+whats-new-notes = ## The new Pixel Z logo
+    - The logo follows your theme and adapts to Windows display scaling.
+    - Look for a white Z on a graphite background in File Explorer, on the taskbar and in the system tray.
 
-    ## Service cards
-    - A highlight moves along the edge of each card while the check runs.
-    - Digits only turn into pixels when the value changes.
+    ## Service checks
+    - A band of pixels moves along the bottom of each card while a check runs.
+    - The last reading stays visible. Digits animate only when the value changes.
 whats-new-update-example = Update screen preview
 
 # Dynamic UI messages
