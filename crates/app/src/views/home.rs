@@ -424,14 +424,22 @@ fn tile(
 ) -> impl IntoElement {
     let (id, index) = service;
     let color = tone::service_color(id, index, cx);
-    let frame = latency_fx::frame(id, latency, loading, window, cx);
+    let frame = latency_fx::frame(id, index, latency, loading, window, cx);
+    let (dot, detail) = if loading {
+        let opacity = frame.sweep.map_or(1., |phase| {
+            0.65 + 0.34 * (phase * std::f32::consts::TAU * 2.).cos()
+        });
+        (color.opacity(opacity), tr("home-checking"))
+    } else {
+        (dot, detail)
+    };
     card(cx)
         .relative()
         .flex_1()
         .min_w(px(160.))
         .gap_3()
-        .when_some(frame.glint, |tile, progress| {
-            tile.child(latency_fx::glint(progress, color))
+        .when_some(frame.sweep, |tile, progress| {
+            tile.child(latency_fx::pixel_sweep(progress, color))
         })
         .child(tile_name(id, index, cx))
         .child(frame.value(color, cx))
@@ -458,6 +466,7 @@ fn latency_text(check: &Check) -> Option<String> {
 /// Telegram: задержка до серверов, через которые ходит прокси, и подключён ли клиент.
 fn telegram_tile(
     telegram: &TelegramTile,
+    index: usize,
     loading: bool,
     window: &mut Window,
     cx: &mut Context<RootView>,
@@ -477,7 +486,7 @@ fn telegram_tile(
     };
     let latency = telegram.last.as_ref().and_then(latency_text);
     tile(
-        (services::TELEGRAM, 0),
+        (services::TELEGRAM, index),
         latency,
         loading && telegram.running,
         dot,
@@ -538,7 +547,7 @@ fn service_tiles(
         ));
     }
     if let Some(telegram) = telegram {
-        tiles = tiles.child(telegram_tile(telegram, loading, window, cx));
+        tiles = tiles.child(telegram_tile(telegram, rows.len(), loading, window, cx));
     }
     tiles
 }
